@@ -63,6 +63,19 @@ function iniciarConsumidor(nombreCola, onMensaje) {
         const mensaje = await consumirDeCola(nombreCola);
         if (mensaje !== null) {
           onMensaje(mensaje);
+        } else {
+          // Salvaguarda: el 'wait=5000' en la URL le pide al SERVIDOR que
+          // bloquee la peticion hasta 5 segundos si la cola esta vacia
+          // (long-polling) -- pero si el servidor de IBM MQ no respeta
+          // ese parametro por alguna razon (version, configuracion) y
+          // responde de inmediato con 204/404, este bucle no tenia NINGUN
+          // freno propio del lado del cliente, disparando potencialmente
+          // cientos de peticiones por segundo -- consumiendo CPU real
+          // solo en la sobrecarga de red/TLS de cada intento, sin haber
+          // ningun mensaje real que procesar. Este retraso minimo actua
+          // como salvaguarda independiente de que el servidor cumpla o
+          // no su parte.
+          await new Promise((r) => setTimeout(r, 300));
         }
       } catch (err) {
         console.error(`[IBM MQ] Error consumiendo de '${nombreCola}':`, err.message);
